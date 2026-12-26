@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Savanna Kitchen — Order on WhatsApp</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter fallback for SF Pro -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: [
+              '-apple-system',
+              'BlinkMacSystemFont',
+              '"SF Pro Display"',
+              '"SF Pro Text"',
+              'Inter',
+              'system-ui',
+              'sans-serif',
+            ],
+          },
+          colors: {
+            ios: {
+              bg: '#F5F5F7',
+              card: '#FFFFFF',
+              ink: '#1D1D1F',
+              muted: '#86868B',
+              border: '#E5E5EA',
+              green: '#16A34A',
+              whatsapp: '#25D366',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --spring: cubic-bezier(0.32, 0.72, 0, 1);
+      --ios-bg: #F5F5F7;
+      --ios-ink: #1D1D1F;
+    }
+
+    html, body {
+      background-color: var(--ios-bg);
+      color: var(--ios-ink);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Crisp tabular numerals for aligned pricing */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide scrollbars cleanly for horizontal pill rail */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Frosted glass header & floating elements */
+    .frosted {
+      background: rgba(245, 245, 247, 0.78);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+    }
+
+    .frosted-dark {
+      background: rgba(29, 29, 31, 0.90);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+    }
+
+    /* iOS-style bottom sheet animation */
+    .sheet-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.32s var(--spring);
+    }
+    .sheet-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      transform: translate3d(0, 100%, 0);
+      transition: transform 0.42s var(--spring);
+      will-change: transform;
+    }
+    .sheet-backdrop.open .sheet-panel {
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Floating cart bar glide */
+    .cart-pill {
+      transform: translate3d(-50%, 140%, 0);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.42s var(--spring), opacity 0.28s ease;
+    }
+    .cart-pill.visible {
+      transform: translate3d(-50%, 0, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Subtle iOS press feedback */
+    .tap {
+      transition: transform 0.16s var(--spring), background-color 0.16s ease, opacity 0.16s ease;
+    }
+    .tap:active {
+      transform: scale(0.97);
+    }
+
+    /* Safe-area spacing for iPhone home indicator */
+    .safe-pb {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+
+    /* Toast spring */
+    .toast-pill {
+      transform: translate3d(-50%, -140%, 0);
+      opacity: 0;
+      transition: transform 0.36s var(--spring), opacity 0.25s ease;
+      pointer-events: none;
+    }
+    .toast-pill.show {
+      transform: translate3d(-50%, 0, 0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen pb-32 selection:bg-ios-ink selection:text-white">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-pill fixed top-4 left-1/2 z-[80] flex items-center gap-2 px-4 py-2.5 rounded-full frosted-dark text-white text-[13px] font-semibold shadow-xl">
+    <svg class="w-4 h-4 text-ios-whatsapp shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toast-text">Done</span>
+  </div>
+
+  <!-- Sticky Frosted Glass Top Bar -->
+  <header class="sticky top-0 z-30 frosted border-b border-black/[0.06]">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <!-- Business Name + Live Open Pulse -->
+      <div class="min-w-0 flex flex-col justify-center">
+        <h1 id="header-brand" class="text-[16px] font-bold tracking-tight text-ios-ink truncate leading-tight">
+          Savanna Kitchen
+        </h1>
+        <div class="flex items-center gap-1.5 leading-none mt-0.5">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-ios-green"></span>
+          </span>
+          <span class="text-[11px] font-medium text-ios-muted">Open • Ready to order</span>
+        </div>
+      </div>
+
+      <!-- Right Controls: Currency Toggle Pill + Discreet Gear Icon -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="currency-pill" type="button" class="tap h-8 px-3 rounded-full bg-white border border-ios-border text-[12px] font-semibold text-ios-ink shadow-[0_1px_2px_rgba(0,0,0,0.03)] tabular-nums" title="Switch currency">
+          KES
+        </button>
+
+        <button id="open-builder-btn" type="button" aria-label="Customize demo menu" class="tap w-8 h-8 rounded-full bg-white border border-ios-border flex items-center justify-center text-ios-ink shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-5">
+
+    <!-- Clean Hero Card / Banner -->
+    <section class="bg-white rounded-[24px] p-5 border border-black/[0.04] shadow-[0_2px_12px_rgba(0,0,0,0.03)] space-y-3.5">
+      <div class="space-y-1.5">
+        <h2 id="hero-title" class="text-[24px] font-extrabold tracking-[-0.03em] text-ios-ink leading-[1.15]">
+          Savanna Kitchen
+        </h2>
+        <p id="hero-tagline" class="text-[14px] text-ios-muted leading-snug">
+          Fresh grilled classics, cold drinks &amp; house sauces — tap to order straight to WhatsApp.
+        </p>
+      </div>
+
+      <!-- Delivery Zone & Rider Fee Pill -->
+      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ios-bg text-[12px] font-medium text-ios-ink">
+        <span class="text-ios-green">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </span>
+        <span id="hero-delivery" class="leading-tight">Same-day delivery • Rider fee confirmed on WhatsApp by estate</span>
+      </div>
+
+      <!-- Live Search Bar -->
+      <div class="relative pt-0.5">
+        <svg class="w-4 h-4 text-ios-muted absolute left-3.5 top-1/2 -translate-y-1/2 mt-[1px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+        </svg>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search burgers, drinks, sauces..."
+          class="w-full h-10 pl-10 pr-4 rounded-xl bg-ios-bg text-[14px] text-ios-ink placeholder:text-ios-muted focus:outline-none focus:ring-2 focus:ring-ios-ink/10 transition"
+        />
+      </div>
+    </section>
+
+    <!-- Scroll-Snap Category Pill Rail -->
+    <nav aria-label="Menu categories" class="-mx-4 px-4">
+      <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x snap-mandatory py-0.5"></div>
+    </nav>
+
+    <!-- Menu List -->
+    <section id="menu-grid" class="space-y-2.5" aria-label="Menu items"></section>
+
+    <!-- Minimal Trust Footer -->
+    <footer class="pt-4 pb-6 text-center space-y-1">
+      <p class="text-[12px] font-medium text-ios-muted">Direct WhatsApp order • Zero middleman fees</p>
+      <p class="text-[11px] text-ios-muted/70">Built with OrderLink</p>
+    </footer>
+  </main>
+
+  <!-- Floating Frosted Dark Cart Bar -->
+  <button
+    id="floating-cart-bar"
+    type="button"
+    class="cart-pill tap fixed bottom-5 left-1/2 z-40 w-[calc(100%-2rem)] max-w-[480px] h-14 px-4 rounded-full frosted-dark text-white shadow-[0_12px_32px_rgba(0,0,0,0.22)] flex items-center justify-between gap-3"
+  >
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="cart-badge-count" class="w-7 h-7 rounded-full bg-white text-ios-ink text-[13px] font-bold flex items-center justify-center tabular-nums shrink-0">
+        0
+      </span>
+      <span class="text-[15px] font-semibold tracking-tight truncate">View Order</span>
+    </div>
+    <span id="cart-bar-total" class="text-[15px] font-bold tabular-nums shrink-0">
+      KSh 0
+    </span>
+  </button>
+
+  <!-- =========================
+       1. ITEM CUSTOMIZATION SHEET
+       ========================= -->
+  <div id="item-sheet" class="sheet-backdrop fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel w-full max-w-lg bg-white rounded-t-[28px] shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <!-- Swipe Handle -->
+      <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+        <div class="w-10 h-1.5 rounded-full bg-black/15"></div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="px-5 pt-2 pb-4 overflow-y-auto flex-1 space-y-5">
+        <div class="flex items-start gap-3.5">
+          <div id="sheet-item-media" class="w-16 h-16 rounded-2xl bg-ios-bg flex items-center justify-center text-3xl shrink-0 overflow-hidden"></div>
+          <div class="min-w-0 flex-1 pt-0.5">
+            <h3 id="sheet-item-name" class="text-[19px] font-bold tracking-tight text-ios-ink leading-tight"></h3>
+            <p id="sheet-item-desc" class="text-[13px] text-ios-muted mt-1 leading-snug"></p>
+            <p id="sheet-item-base-price" class="text-[14px] font-semibold text-ios-ink mt-1.5 tabular-nums"></p>
+          </div>
+          <button id="close-item-sheet" type="button" aria-label="Close" class="tap w-8 h-8 rounded-full bg-ios-bg text-ios-muted flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Per-Item Add-Ons Checkboxes -->
+        <div id="sheet-addons-section" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-[13px] font-semibold uppercase tracking-wider text-ios-muted">Add-ons &amp; Extras</h4>
+            <span class="text-[11px] font-medium text-ios-muted">Optional</span>
+          </div>
+          <div id="sheet-addons-list" class="divide-y divide-ios-border/70 border border-ios-border rounded-2xl overflow-hidden bg-white"></div>
+        </div>
+
+        <!-- Quantity Stepper -->
+        <div class="flex items-center justify-between bg-ios-bg rounded-2xl px-4 py-3">
+          <span class="text-[14px] font-semibold text-ios-ink">Quantity</span>
+          <div class="flex items-center gap-3">
+            <button id="sheet-qty-minus" type="button" class="tap w-9 h-9 rounded-full bg-white text-ios-ink text-[18px] font-semibold shadow-sm flex items-center justify-center" aria-label="Decrease quantity">−</button>
+            <span id="sheet-qty-value" class="w-6 text-center text-[16px] font-bold tabular-nums">1</span>
+            <button id="sheet-qty-plus" type="button" class="tap w-9 h-9 rounded-full bg-ios-ink text-white text-[18px] font-semibold shadow-sm flex items-center justify-center" aria-label="Increase quantity">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Sheet Footer CTA -->
+      <div class="px-5 pt-3 safe-pb border-t border-ios-border/70 bg-white shrink-0">
+        <button id="sheet-add-btn" type="button" class="tap w-full h-13 py-3.5 rounded-2xl bg-ios-ink text-white text-[15px] font-bold tracking-tight flex items-center justify-between px-5 shadow-lg shadow-black/10">
+          <span>Add to Order</span>
+          <span id="sheet-cta-price" class="tabular-nums">KSh 0</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================
+       2. CHECKOUT BOTTOM SHEET
+       ========================= -->
+  <div id="checkout-sheet" class="sheet-backdrop fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel w-full max-w-lg bg-ios-bg rounded-t-[28px] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Swipe Handle -->
+      <div class="pt-2.5 pb-1 flex justify-center shrink-0 bg-white">
+        <div class="w-10 h-1.5 rounded-full bg-black/15"></div>
+      </div>
+
+      <!-- Header -->
+      <div class="px-5 py-2.5 bg-white border-b border-ios-border/70 flex items-center justify-between shrink-0">
+        <h3 class="text-[18px] font-bold tracking-tight text-ios-ink">Your Order</h3>
+        <div class="flex items-center gap-2">
+          <button id="checkout-clear-btn" type="button" class="tap text-[12px] font-semibold text-red-500 px-2 py-1 rounded-lg hover:bg-red-50">Clear</button>
+          <button id="close-checkout-sheet" type="button" aria-label="Close" class="tap w-8 h-8 rounded-full bg-ios-bg text-ios-muted flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="px-4 py-4 overflow-y-auto flex-1 space-y-4">
+        <!-- Cart Items -->
+        <div id="checkout-items-list" class="bg-white rounded-2xl border border-ios-border/80 divide-y divide-ios-border/60 overflow-hidden"></div>
+
+        <!-- Customer Details Card -->
+        <div class="bg-white rounded-2xl border border-ios-border/80 p-4 space-y-3.5">
+          <div>
+            <label for="cust-name" class="block text-[12px] font-semibold text-ios-muted mb-1">Your Name</label>
+            <input id="cust-name" type="text" placeholder="e.g., Wanjiku / Brian" class="w-full h-11 px-3.5 rounded-xl bg-ios-bg text-[14px] text-ios-ink placeholder:text-ios-muted/80 focus:outline-none focus:ring-2 focus:ring-ios-ink/10" />
+          </div>
+
+          <div>
+            <label for="cust-estate" class="block text-[12px] font-semibold text-ios-muted mb-1">Delivery Zone / Estate</label>
+            <input id="cust-estate" type="text" placeholder="e.g., Kilimani, Westlands, Ongata Rongai, Pickup" class="w-full h-11 px-3.5 rounded-xl bg-ios-bg text-[14px] text-ios-ink placeholder:text-ios-muted/80 focus:outline-none focus:ring-2 focus:ring-ios-ink/10" />
+          </div>
+
+          <!-- Payment Preference Segmented Control -->
+          <div>
+            <span class="block text-[12px] font-semibold text-ios-muted mb-1.5">Payment Preference</span>
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-ios-bg text-[11px] font-semibold">
+              <button type="button" data-pay="M-Pesa on Delivery" class="pay-seg tap py-2 px-1 rounded-lg bg-white text-ios-ink shadow-sm leading-tight">M-Pesa on Delivery</button>
+              <button type="button" data-pay="Cash" class="pay-seg tap py-2 px-1 rounded-lg text-ios-muted leading-tight">Cash</button>
+              <button type="button" data-pay="Pay Before Dispatch" class="pay-seg tap py-2 px-1 rounded-lg text-ios-muted leading-tight">Pay Before Dispatch</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="cust-note" class="block text-[12px] font-semibold text-ios-muted mb-1">Order Note <span class="font-normal">(optional)</span></label>
+            <input id="cust-note" type="text" placeholder="e.g., No onions, extra napkins, call at gate" class="w-full h-11 px-3.5 rounded-xl bg-ios-bg text-[14px] text-ios-ink placeholder:text-ios-muted/80 focus:outline-none focus:ring-2 focus:ring-ios-ink/10" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Send WhatsApp Footer -->
+      <div class="px-4 pt-3 safe-pb bg-white border-t border-ios-border/70 shrink-0 space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[13px] font-medium text-ios-muted">Total (excl. rider fee)</span>
+          <span id="checkout-total" class="text-[18px] font-extrabold text-ios-ink tabular-nums">KSh 0</span>
+        </div>
+
+        <button id="send-whatsapp-btn" type="button" class="tap w-full py-3.5 px-5 rounded-2xl bg-ios-green text-white text-[15px] font-bold tracking-tight flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20">
+          <svg class="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824zm-3.423-14.416c-6.627 0-12 5.373-12 12 0 2.126.557 4.122 1.529 5.853l-1.529 5.588 5.716-1.501c1.671.911 3.588 1.43 5.627 1.43h.005c6.627 0 12-5.373 12-12 0-6.627-5.373-12-12-12z" />
+          </svg>
+          <span>Send Order on WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================
+       3. DISCREET BUILDER / CUSTOMIZE DRAWER
+       ========================= -->
+  <div id="builder-sheet" class="sheet-backdrop fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end justify-center">
+    <div class="sheet-panel w-full max-w-lg bg-ios-bg rounded-t-[28px] shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Swipe Handle -->
+      <div class="pt-2.5 pb-1 flex justify-center shrink-0 bg-white">
+        <div class="w-10 h-1.5 rounded-full bg-black/15"></div>
+      </div>
+
+      <!-- Header -->
+      <div class="px-5 py-2.5 bg-white border-b border-ios-border/70 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-[17px] font-bold tracking-tight text-ios-ink">Demo Builder</h3>
+          <p class="text-[11px] text-ios-muted">Configure a client link with zero coding</p>
+        </div>
+        <button id="close-builder-sheet" type="button" aria-label="Close" class="tap w-8 h-8 rounded-full bg-ios-bg text-ios-muted flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="px-4 py-4 overflow-y-auto flex-1 space-y-4">
+        <!-- Store Details -->
+        <div class="bg-white rounded-2xl border border-ios-border/80 p-4 space-y-3">
+          <h4 class="text-[12px] font-semibold uppercase tracking-wider text-ios-muted">Store Profile</h4>
+          <div>
+            <label for="b-name" class="block text-[12px] font-medium text-ios-ink mb-1">Business Name</label>
+            <input id="b-name" type="text" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px]" />
+          </div>
+          <div>
+            <label for="b-tagline" class="block text-[12px] font-medium text-ios-ink mb-1">Tagline</label>
+            <input id="b-tagline" type="text" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px]" />
+          </div>
+          <div>
+            <label for="b-phone" class="block text-[12px] font-medium text-ios-ink mb-1">WhatsApp Number (e.g. 2547...)</label>
+            <input id="b-phone" type="tel" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px] tabular-nums" />
+          </div>
+          <div>
+            <label for="b-delivery" class="block text-[12px] font-medium text-ios-ink mb-1">Delivery Note</label>
+            <input id="b-delivery" type="text" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="b-currency" class="block text-[12px] font-medium text-ios-ink mb-1">Currency</label>
+              <select id="b-currency" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px]">
+                <option value="KES">KES (KSh)</option>
+                <option value="USD">USD ($)</option>
+              </select>
+            </div>
+            <div>
+              <label for="b-fx" class="block text-[12px] font-medium text-ios-ink mb-1">KES per 1 USD</label>
+              <input id="b-fx" type="number" min="1" step="0.5" class="w-full h-10 px-3 rounded-xl bg-ios-bg text-[14px] tabular-nums" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Menu Items List -->
+        <div class="bg-white rounded-2xl border border-ios-border/80 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-[12px] font-semibold uppercase tracking-wider text-ios-muted">Menu Items (<span id="b-item-count">0</span>)</h4>
+            <button id="b-reset-btn" type="button" class="tap text-[12px] font-semibold text-red-500">Reset to Default</button>
+          </div>
+          <div id="b-items-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+
+          <!-- Add / Edit Item Form -->
+          <div class="pt-3 border-t border-ios-border/70 space-y-2.5">
+            <p class="text-[13px] font-bold text-ios-ink">Add / Edit Item</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="bi-name" type="text" placeholder="Item name" class="col-span-2 h-10 px-3 rounded-xl bg-ios-bg text-[13px]" />
+              <input id="bi-price" type="number" min="0" step="any" placeholder="Price (KES)" class="h-10 px-3 rounded-xl bg-ios-bg text-[13px] tabular-nums" />
+              <select id="bi-category" class="h-10 px-3 rounded-xl bg-ios-bg text-[13px]">
+                <option value="Signatures">Signatures</option>
+                <option value="Drinks">Drinks</option>
+                <option value="Sauces & Extras">Sauces &amp; Extras</option>
+              </select>
+              <input id="bi-emoji" type="text" placeholder="Emoji (e.g. 🍔)" class="h-10 px-3 rounded-xl bg-ios-bg text-[13px]" />
+              <input id="bi-image" type="url" placeholder="Image URL (optional)" class="h-10 px-3 rounded-xl bg-ios-bg text-[13px]" />
+              <input id="bi-desc" type="text" placeholder="Short description" class="col-span-2 h-10 px-3 rounded-xl bg-ios-bg text-[13px]" />
+              <textarea id="bi-addons" rows="2" placeholder="Optional add-ons (one per line): Tomato Sauce:0&#10;Cold Soda 300ml:100" class="col-span-2 p-3 rounded-xl bg-ios-bg text-[12px] leading-snug"></textarea>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="bi-save-btn" type="button" class="tap px-4 py-2 rounded-xl bg-ios-ink text-white text-[13px] font-semibold">Save Item</button>
+              <button id="bi-cancel-btn" type="button" class="hidden tap px-3 py-2 rounded-xl bg-ios-bg text-ios-muted text-[13px] font-semibold">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Footer: Copy Shareable Link -->
+      <div class="px-4 pt-3 safe-pb bg-white border-t border-ios-border/70 shrink-0">
+        <button id="copy-demo-link-btn" type="button" class="tap w-full py-3.5 px-5 rounded-2xl bg-ios-ink text-white text-[14px] font-bold flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+          </svg>
+          <span>Copy Shareable Demo Link</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ORDERED_CATEGORIES = ['Signatures', 'Drinks', 'Sauces & Extras'];
+
+    const DEFAULT_CONFIG = {
+      businessName: 'Savanna Kitchen',
+      tagline: 'Fresh grilled classics, cold drinks & house sauces — tap to order straight to WhatsApp.',
+      deliveryNote: 'Same-day delivery • Rider fee confirmed on WhatsApp by estate',
+      phone: '254700000000',
+      currency: 'KES',
+      kesPerUsd: 130,
+      items: [
+        {
+          id: 'sig-1',
+          name: 'Crispy Chicken Burger',
+          category: 'Signatures',
+          emoji: '🍔',
+          image: '',
+          description: 'Golden buttermilk fillet, crisp slaw & toasted brioche bun.',
+          priceKes: 550,
+          addons: [
+            { name: 'Tomato Sauce', priceKes: 0 },
+            { name: 'Chili Sauce', priceKes: 50 },
+            { name: 'Cold Soda 300ml', priceKes: 100 },
+            { name: 'Extra Dip', priceKes: 40 },
+          ],
+        },
+        {
+          id: 'sig-2',
+          name: 'Smokie & Loaded Fries',
+          category: 'Signatures',
+          emoji: '🍟',
+          image: '',
+          description: 'Spiced masala fries topped with sliced smokies & kachumbari.',
+          priceKes: 400,
+          addons: [
+            { name: 'Tomato Sauce', priceKes: 0 },
+            { name: 'Chili Sauce', priceKes: 50 },
+            { name: 'Extra Cheese', priceKes: 80 },
+            { name: 'Cold Soda 300ml', priceKes: 100 },
+          ],
+        },
+        {
+          id: 'sig-3',
+          name: 'Peri-Peri Quarter Chicken & Chips',
+          category: 'Signatures',
+          emoji: '🍗',
+          image: '',
+          description: 'Flame-grilled quarter chicken served hot with golden chips.',
+          priceKes: 650,
+          addons: [
+            { name: 'Tomato Sauce', priceKes: 0 },
+            { name: 'Garlic Mayo Dip', priceKes: 50 },
+            { name: 'Cold Soda 300ml', priceKes: 100 },
+            { name: 'Bottled Water 500ml', priceKes: 80 },
+          ],
+        },
+        {
+          id: 'drk-1',
+          name: 'Cold Soda 300ml',
+          category: 'Drinks',
+          emoji: '🥤',
+          image: '',
+          description: 'Ice-cold Coca-Cola, Fanta Orange, or Sprite.',
+          priceKes: 100,
+          addons: [],
+        },
+        {
+          id: 'drk-2',
+          name: 'Bottled Water 500ml',
+          category: 'Drinks',
+          emoji: '💧',
+          image: '',
+          description: 'Chilled still drinking water.',
+          priceKes: 80,
+          addons: [],
+        },
+        {
+          id: 'drk-3',
+          name: 'Fresh Passion Juice',
+          category: 'Drinks',
+          emoji: '🧃',
+          image: '',
+          description: 'Freshly blended passion fruit juice, lightly chilled.',
+          priceKes: 200,
+          addons: [],
+        },
+        {
+          id: 'ext-1',
+          name: 'Tomato Sauce Sachet',
+          category: 'Sauces & Extras',
+          emoji: '🍅',
+          image: '',
+          description: 'Classic sweet & tangy ketchup packet.',
+          priceKes: 0,
+          addons: [],
+        },
+        {
+          id: 'ext-2',
+          name: 'Homemade Chili Dip',
+          category: 'Sauces & Extras',
+          emoji: '🌶️',
+          image: '',
+          description: 'Zesty house-blended fiery chili sauce.',
+          priceKes: 50,
+          addons: [],
+        },
+        {
+          id: 'ext-3',
+          name: 'Extra Garlic Mayo',
+          category: 'Sauces & Extras',
+          emoji: '🧄',
+          image: '',
+          description: 'Creamy whipped garlic mayonnaise cup.',
+          priceKes: 60,
+          addons: [],
+        },
+        {
+          id: 'ext-4',
+          name: 'Extra Cheese',
+          category: 'Sauces & Extras',
+          emoji: '🧀',
+          image: '',
+          description: 'Melted cheddar slice or cheese drizzle.',
+          priceKes: 80,
+          addons: [],
+        },
+      ],
+    };
+
+    let state = {
+      ...JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+      activeCategory: 'All',
+      searchQuery: '',
+      paymentPref: 'M-Pesa on Delivery',
+      cart: [], // array of { key, itemId, name, unitBaseKes, addons: [{name, priceKes}], qty }
+      editingItemId: null,
+      // Active item sheet state
+      activeItem: null,
+      sheetQty: 1,
+      sheetAddonIndices: new Set(),
+    };
+
+    // UTF-8 safe Base64 encode/decode for #config= hash
+    function encodeConfigHash(obj) {
+      const json = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      bytes.forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeConfigHash(str) {
+      const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const bin = atob(b64 + pad);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function loadConfigFromHash() {
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/config=([^&]+)/);
+        if (!match) return;
+        const parsed = decodeConfigHash(decodeURIComponent(match[1]));
+        if (!parsed || typeof parsed !== 'object') return;
+
+        state.businessName = parsed.businessName || DEFAULT_CONFIG.businessName;
+        state.tagline = parsed.tagline || DEFAULT_CONFIG.tagline;
+        state.deliveryNote = parsed.deliveryNote || DEFAULT_CONFIG.deliveryNote;
+        state.phone = String(parsed.phone || DEFAULT_CONFIG.phone).replace(/\D/g, '');
+        state.currency = parsed.currency === 'USD' ? 'USD' : 'KES';
+        state.kesPerUsd = Number(parsed.kesPerUsd) > 0 ? Number(parsed.kesPerUsd) : DEFAULT_CONFIG.kesPerUsd;
+
+        if (Array.isArray(parsed.items)) {
+          state.items = parsed.items.map((it, i) => ({
+            id: String(it.id || `item-${i}`),
+            name: String(it.name || 'Item'),
+            category: String(it.category || 'Signatures'),
+            emoji: String(it.emoji || '🍽️'),
+            image: String(it.image || ''),
+            description: String(it.description || ''),
+            priceKes: Number(it.priceKes) || 0,
+            addons: Array.isArray(it.addons)
+              ? it.addons.map((a) => ({ name: String(a.name || ''), priceKes: Number(a.priceKes) || 0 })).filter((a) => a.name)
+              : [],
+          }));
+        }
+      } catch (e) {
+        // Ignore invalid hash gracefully
+      }
+    }
+
+    function formatPrice(amountKes) {
+      const val = Number(amountKes) || 0;
+      if (state.currency === 'USD') {
+        const usd = val / (Number(state.kesPerUsd) || 130);
+        return `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+      return `KSh ${Math.round(val).toLocaleString('en-KE')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function copyText(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(ok ? successMsg : 'Copy unavailable');
+      } catch (err) {
+        showToast('Copy failed');
+      }
+    }
+
+    // --- Render Header & Hero ---
+    function renderBrand() {
+      document.title = `${state.businessName} — Order on WhatsApp`;
+      document.getElementById('header-brand').textContent = state.businessName;
+      document.getElementById('hero-title').textContent = state.businessName;
+      document.getElementById('hero-tagline').textContent = state.tagline;
+      document.getElementById('hero-delivery').textContent = state.deliveryNote;
+      document.getElementById('currency-pill').textContent = state.currency;
+
+      document.getElementById('b-name').value = state.businessName;
+      document.getElementById('b-tagline').value = state.tagline;
+      document.getElementById('b-phone').value = state.phone;
+      document.getElementById('b-delivery').value = state.deliveryNote;
+      document.getElementById('b-currency').value = state.currency;
+      document.getElementById('b-fx').value = state.kesPerUsd;
+    }
+
+    // --- Render Dynamic Category Tabs (hides empty categories) ---
+    function getVisibleCategories() {
+      const present = new Set(state.items.map((it) => it.category));
+      const dynamic = ORDERED_CATEGORIES.filter((c) => present.has(c));
+      // Also include any custom category created via Builder
+      present.forEach((c) => {
+        if (!dynamic.includes(c)) dynamic.push(c);
+      });
+      return ['All', ...dynamic];
+    }
+
+    function renderCategoryTabs() {
+      const cats = getVisibleCategories();
+      if (!cats.includes(state.activeCategory)) state.activeCategory = 'All';
+
+      const container = document.getElementById('category-tabs');
+      container.innerHTML = cats.map((cat) => {
+        const active = cat === state.activeCategory;
+        return `
+          <button
+            type="button"
+            data-cat="${escapeHtml(cat)}"
+            class="tap snap-start shrink-0 h-9 px-4 rounded-full text-[13px] font-semibold transition-all duration-200 ${
+              active
+                ? 'bg-ios-ink text-white shadow-[0_2px_8px_rgba(29,29,31,0.18)]'
+                : 'bg-white text-ios-ink border border-ios-border/80'
+            }"
+          >
+            ${escapeHtml(cat)}
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeCategory = btn.getAttribute('data-cat');
+          renderCategoryTabs();
+          renderMenu();
+        });
+      });
+    }
+
+    // --- Render Menu Cards ---
+    function renderMenu() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const items = state.items.filter((it) => {
+        const inCat = state.activeCategory === 'All' || it.category === state.activeCategory;
+        const inSearch = !q ||
+          it.name.toLowerCase().includes(q) ||
+          (it.description || '').toLowerCase().includes(q) ||
+          (it.category || '').toLowerCase().includes(q);
+        return inCat && inSearch;
+      });
+
+      const grid = document.getElementById('menu-grid');
+      if (items.length === 0) {
+        grid.innerHTML = `
+          <div class="bg-white rounded-[20px] border border-ios-border/70 p-8 text-center">
+            <p class="text-[14px] font-medium text-ios-muted">No items match your search.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = items.map((item) => {
+        const inCartQty = state.cart
+          .filter((c) => c.itemId === item.id)
+          .reduce((sum, c) => sum + c.qty, 0);
+
+        const media = item.image
+          ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" onerror="this.onerror=null;this.parentElement.textContent='${escapeHtml(item.emoji || '🍽️')}';" class="w-full h-full object-cover" />`
+          : escapeHtml(item.emoji || '🍽️');
+
+        return `
+          <article
+            onclick="openItemSheet('${escapeHtml(item.id)}')"
+            class="tap cursor-pointer bg-white rounded-[20px] p-3.5 border border-black/[0.04] shadow-[0_1px_6px_rgba(0,0,0,0.03)] flex items-center gap-3.5"
+          >
+            <div class="w-16 h-16 rounded-2xl bg-ios-bg flex items-center justify-center text-[28px] shrink-0 overflow-hidden">
+              ${media}
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <h3 class="text-[15px] font-bold tracking-tight text-ios-ink truncate">${escapeHtml(item.name)}</h3>
+                ${inCartQty > 0 ? `<span class="shrink-0 px-1.5 py-0.5 rounded-full bg-ios-ink text-white text-[10px] font-bold tabular-nums">${inCartQty}</span>` : ''}
+              </div>
+              <p class="text-[12.5px] text-ios-muted line-clamp-2 leading-snug mt-0.5">${escapeHtml(item.description)}</p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="text-[14px] font-bold text-ios-ink tabular-nums">${formatPrice(item.priceKes)}</span>
+                ${item.addons && item.addons.length > 0 ? `<span class="text-[11px] font-medium text-ios-muted">• Customizable</span>` : ''}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              aria-label="Add ${escapeHtml(item.name)}"
+              class="tap w-9 h-9 rounded-full bg-ios-bg text-ios-ink flex items-center justify-center shrink-0 hover:bg-ios-ink hover:text-white transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
+              </svg>
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // --- Sheet Helpers ---
+    function openSheet(id) {
+      document.getElementById(id).classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeSheet(id) {
+      document.getElementById(id).classList.remove('open');
+      if (!document.querySelector('.sheet-backdrop.open')) {
+        document.body.style.overflow = '';
+      }
+    }
+
+    // --- 1. Per-Item Add-Ons Bottom Sheet ---
+    window.openItemSheet = function (itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      state.activeItem = item;
+      state.sheetQty = 1;
+      state.sheetAddonIndices = new Set();
+
+      const mediaEl = document.getElementById('sheet-item-media');
+      mediaEl.innerHTML = item.image
+        ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" onerror="this.onerror=null;this.parentElement.textContent='${escapeHtml(item.emoji || '🍽️')}';" class="w-full h-full object-cover" />`
+        : escapeHtml(item.emoji || '🍽️');
+
+      document.getElementById('sheet-item-name').textContent = item.name;
+      document.getElementById('sheet-item-desc').textContent = item.description || '';
+      document.getElementById('sheet-item-base-price').textContent = formatPrice(item.priceKes);
+      document.getElementById('sheet-qty-value').textContent = '1';
+
+      const addonsSection = document.getElementById('sheet-addons-section');
+      const addonsList = document.getElementById('sheet-addons-list');
+
+      if (!item.addons || item.addons.length === 0) {
+        addonsSection.classList.add('hidden');
+      } else {
+        addonsSection.classList.remove('hidden');
+        addonsList.innerHTML = item.addons.map((addon, idx) => `
+          <label class="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer active:bg-ios-bg/70 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <input
+                type="checkbox"
+                data-addon-idx="${idx}"
+                class="w-5 h-5 rounded-md accent-[#1D1D1F] shrink-0"
+              />
+              <span class="text-[14px] font-medium text-ios-ink truncate">${escapeHtml(addon.name)}</span>
+            </div>
+            <span class="text-[13px] font-semibold text-ios-muted tabular-nums shrink-0">
+              +${formatPrice(addon.priceKes)}
+            </span>
+          </label>
+        `).join('');
+
+        addonsList.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const idx = Number(cb.getAttribute('data-addon-idx'));
+            if (cb.checked) state.sheetAddonIndices.add(idx);
+            else state.sheetAddonIndices.delete(idx);
+            updateSheetCtaPrice();
+          });
+        });
+      }
+
+      updateSheetCtaPrice();
+      openSheet('item-sheet');
+    };
+
+    function updateSheetCtaPrice() {
+      if (!state.activeItem) return;
+      let unitTotal = Number(state.activeItem.priceKes) || 0;
+      state.sheetAddonIndices.forEach((idx) => {
+        const addon = state.activeItem.addons[idx];
+        if (addon) unitTotal += Number(addon.priceKes) || 0;
+      });
+      const grand = unitTotal * state.sheetQty;
+      document.getElementById('sheet-cta-price').textContent = formatPrice(grand);
+    }
+
+    function addActiveItemToCart() {
+      const item = state.activeItem;
+      if (!item) return;
+
+      const selectedAddons = Array.from(state.sheetAddonIndices)
+        .sort((a, b) => a - b)
+        .map((idx) => item.addons[idx])
+        .filter(Boolean);
+
+      const addonKey = selectedAddons.map((a) => `${a.name}:${a.priceKes}`).join('|');
+      const key = `${item.id}::${addonKey}`;
+
+      const existing = state.cart.find((c) => c.key === key);
+      if (existing) {
+        existing.qty += state.sheetQty;
+      } else {
+        state.cart.push({
+          key,
+          itemId: item.id,
+          name: item.name,
+          unitBaseKes: Number(item.priceKes) || 0,
+          addons: selectedAddons,
+          qty: state.sheetQty,
+        });
+      }
+
+      closeSheet('item-sheet');
+      renderMenu();
+      renderCartBar();
+      showToast(`Added ${state.sheetQty}x ${item.name}`);
+    }
+
+    // --- Cart Calculations & Floating Bar ---
+    function getCartTotals() {
+      let count = 0;
+      let totalKes = 0;
+      state.cart.forEach((line) => {
+        const addonsKes = line.addons.reduce((s, a) => s + (Number(a.priceKes) || 0), 0);
+        const lineUnitKes = line.unitBaseKes + addonsKes;
+        count += line.qty;
+        totalKes += lineUnitKes * line.qty;
+      });
+      return { count, totalKes };
+    }
+
+    function renderCartBar() {
+      const { count, totalKes } = getCartTotals();
+      const pill = document.getElementById('floating-cart-bar');
+      document.getElementById('cart-badge-count').textContent = count;
+      document.getElementById('cart-bar-total').textContent = formatPrice(totalKes);
+      pill.classList.toggle('visible', count > 0);
+    }
+
+    // --- 2. Checkout Bottom Sheet ---
+    function renderCheckout() {
+      const list = document.getElementById('checkout-items-list');
+      const { count, totalKes } = getCartTotals();
+      document.getElementById('checkout-total').textContent = formatPrice(totalKes);
+
+      if (count === 0) {
+        closeSheet('checkout-sheet');
+        return;
+      }
+
+      list.innerHTML = state.cart.map((line, idx) => {
+        const addonsKes = line.addons.reduce((s, a) => s + (Number(a.priceKes) || 0), 0);
+        const lineTotalKes = (line.unitBaseKes + addonsKes) * line.qty;
+        const addonsText = line.addons.map((a) => a.name).join(', ');
+
+        return `
+          <div class="p-3.5 flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="text-[14px] font-bold text-ios-ink leading-tight">${escapeHtml(line.name)}</p>
+              ${addonsText ? `<p class="text-[12px] text-ios-muted mt-0.5 leading-snug">+ ${escapeHtml(addonsText)}</p>` : ''}
+              <p class="text-[13px] font-semibold text-ios-ink mt-1 tabular-nums">${formatPrice(lineTotalKes)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-ios-bg rounded-full p-1 shrink-0">
+              <button type="button" onclick="adjustCartLine(${idx}, -1)" class="tap w-7 h-7 rounded-full bg-white text-ios-ink font-bold text-[15px] flex items-center justify-center shadow-sm" aria-label="Decrease">−</button>
+              <span class="w-5 text-center text-[13px] font-bold tabular-nums">${line.qty}</span>
+              <button type="button" onclick="adjustCartLine(${idx}, 1)" class="tap w-7 h-7 rounded-full bg-ios-ink text-white font-bold text-[15px] flex items-center justify-center" aria-label="Increase">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.adjustCartLine = function (idx, delta) {
+      const line = state.cart[idx];
+      if (!line) return;
+      line.qty += delta;
+      if (line.qty <= 0) state.cart.splice(idx, 1);
+      renderMenu();
+      renderCartBar();
+      renderCheckout();
+    };
+
+    function buildWhatsAppMessage() {
+      const { totalKes } = getCartTotals();
+      const name = document.getElementById('cust-name').value.trim();
+      const estate = document.getElementById('cust-estate').value.trim();
+      const note = document.getElementById('cust-note').value.trim();
+
+      const lines = [`Hello *${state.businessName}*, I'd like to place an order:`, ''];
+
+      state.cart.forEach((line) => {
+        const addonsKes = line.addons.reduce((s, a) => s + (Number(a.priceKes) || 0), 0);
+        const lineTotalKes = (line.unitBaseKes + addonsKes) * line.qty;
+        const addonsStr = line.addons.length > 0
+          ? ` (${line.addons.map((a) => a.name).join(', ')})`
+          : '';
+        lines.push(`${line.qty}x ${line.name}${addonsStr} — ${formatPrice(lineTotalKes)}`);
+      });
+
+      lines.push('');
+      lines.push(`*Total:* ${formatPrice(totalKes)} (excl. rider fee)`);
+      if (name) lines.push(`*Name:* ${name}`);
+      if (estate) lines.push(`*Zone / Estate:* ${estate}`);
+      lines.push(`*Payment:* ${state.paymentPref}`);
+      if (note) lines.push(`*Note:* ${note}`);
+
+      return lines.join('\n');
+    }
+
+    function sendOrderOnWhatsApp() {
+      if (state.cart.length === 0) return;
+      const phone = String(state.phone || '').replace(/\D/g, '');
+      const text = encodeURIComponent(buildWhatsAppMessage());
+      const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // --- 3. Builder / Customize Drawer ---
+    function renderBuilderItems() {
+      const list = document.getElementById('b-items-list');
+      document.getElementById('b-item-count').textContent = state.items.length;
+
+      list.innerHTML = state.items.map((it) => `
+        <div class="flex items-center justify-between gap-2 bg-ios-bg rounded-xl px-3 py-2">
+          <div class="min-w-0 flex items-center gap-2">
+            <span class="text-[18px] shrink-0">${escapeHtml(it.emoji || '🍽️')}</span>
+            <div class="min-w-0">
+              <p class="text-[13px] font-semibold text-ios-ink truncate">${escapeHtml(it.name)}</p>
+              <p class="text-[11px] text-ios-muted">${escapeHtml(it.category)} • KSh ${Number(it.priceKes).toLocaleString()}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="editBuilderItem('${escapeHtml(it.id)}')" class="tap px-2 py-1 rounded-lg text-[11px] font-semibold text-ios-ink hover:bg-white">Edit</button>
+            <button type="button" onclick="deleteBuilderItem('${escapeHtml(it.id)}')" class="tap px-2 py-1 rounded-lg text-[11px] font-semibold text-red-500 hover:bg-red-50">Del</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.editBuilderItem = function (id) {
+      const it = state.items.find((i) => i.id === id);
+      if (!it) return;
+      state.editingItemId = id;
+      document.getElementById('bi-name').value = it.name;
+      document.getElementById('bi-price').value = it.priceKes;
+      document.getElementById('bi-category').value = it.category;
+      document.getElementById('bi-emoji').value = it.emoji || '';
+      document.getElementById('bi-image').value = it.image || '';
+      document.getElementById('bi-desc').value = it.description || '';
+      document.getElementById('bi-addons').value = (it.addons || []).map((a) => `${a.name}:${a.priceKes}`).join('\n');
+      document.getElementById('bi-save-btn').textContent = 'Update Item';
+      document.getElementById('bi-cancel-btn').classList.remove('hidden');
+    };
+
+    window.deleteBuilderItem = function (id) {
+      state.items = state.items.filter((i) => i.id !== id);
+      state.cart = state.cart.filter((c) => c.itemId !== id);
+      if (state.editingItemId === id) resetBuilderForm();
+      renderBuilderItems();
+      renderCategoryTabs();
+      renderMenu();
+      renderCartBar();
+      showToast('Item deleted');
+    };
+
+    function resetBuilderForm() {
+      state.editingItemId = null;
+      document.getElementById('bi-name').value = '';
+      document.getElementById('bi-price').value = '';
+      document.getElementById('bi-category').value = 'Signatures';
+      document.getElementById('bi-emoji').value = '';
+      document.getElementById('bi-image').value = '';
+      document.getElementById('bi-desc').value = '';
+      document.getElementById('bi-addons').value = '';
+      document.getElementById('bi-save-btn').textContent = 'Save Item';
+      document.getElementById('bi-cancel-btn').classList.add('hidden');
+    }
+
+    // --- Event Listeners ---
+    document.addEventListener('DOMContentLoaded', () => {
+      loadConfigFromHash();
+      renderBrand();
+      renderCategoryTabs();
+      renderMenu();
+      renderCartBar();
+      renderBuilderItems();
+
+      // Currency toggle pill
+      document.getElementById('currency-pill').addEventListener('click', () => {
+        state.currency = state.currency === 'KES' ? 'USD' : 'KES';
+        renderBrand();
+        renderMenu();
+        renderCartBar();
+        if (document.getElementById('checkout-sheet').classList.contains('open')) renderCheckout();
+        if (state.activeItem) {
+          document.getElementById('sheet-item-base-price').textContent = formatPrice(state.activeItem.priceKes);
+          updateSheetCtaPrice();
+        }
+      });
+
+      // Live search
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderMenu();
+      });
+
+      // Backdrop click to close sheets
+      ['item-sheet', 'checkout-sheet', 'builder-sheet'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.addEventListener('click', (e) => {
+          if (e.target === el) closeSheet(id);
+        });
+      });
+
+      // Item sheet controls
+      document.getElementById('close-item-sheet').addEventListener('click', () => closeSheet('item-sheet'));
+      document.getElementById('sheet-qty-minus').addEventListener('click', () => {
+        if (state.sheetQty > 1) {
+          state.sheetQty -= 1;
+          document.getElementById('sheet-qty-value').textContent = state.sheetQty;
+          updateSheetCtaPrice();
+        }
+      });
+      document.getElementById('sheet-qty-plus').addEventListener('click', () => {
+        state.sheetQty += 1;
+        document.getElementById('sheet-qty-value').textContent = state.sheetQty;
+        updateSheetCtaPrice();
+      });
+      document.getElementById('sheet-add-btn').addEventListener('click', addActiveItemToCart);
+
+      // Floating cart bar -> Checkout sheet
+      document.getElementById('floating-cart-bar').addEventListener('click', () => {
+        renderCheckout();
+        openSheet('checkout-sheet');
+      });
+      document.getElementById('close-checkout-sheet').addEventListener('click', () => closeSheet('checkout-sheet'));
+      document.getElementById('checkout-clear-btn').addEventListener('click', () => {
+        state.cart = [];
+        renderMenu();
+        renderCartBar();
+        closeSheet('checkout-sheet');
+        showToast('Order cleared');
+      });
+
+      // Payment segmented control
+      document.querySelectorAll('.pay-seg').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.paymentPref = btn.getAttribute('data-pay');
+          document.querySelectorAll('.pay-seg').forEach((b) => {
+            const active = b.getAttribute('data-pay') === state.paymentPref;
+            b.className = `pay-seg tap py-2 px-1 rounded-lg leading-tight ${
+              active ? 'bg-white text-ios-ink shadow-sm' : 'text-ios-muted'
+            }`;
+          });
+        });
+      });
+
+      document.getElementById('send-whatsapp-btn').addEventListener('click', sendOrderOnWhatsApp);
+
+      // Builder sheet controls
+      document.getElementById('open-builder-btn').addEventListener('click', () => {
+        renderBuilderItems();
+        openSheet('builder-sheet');
+      });
+      document.getElementById('close-builder-sheet').addEventListener('click', () => closeSheet('builder-sheet'));
+
+      document.getElementById('b-name').addEventListener('input', (e) => {
+        state.businessName = e.target.value;
+        document.title = `${state.businessName} — Order on WhatsApp`;
+        document.getElementById('header-brand').textContent = state.businessName;
+        document.getElementById('hero-title').textContent = state.businessName;
+      });
+      document.getElementById('b-tagline').addEventListener('input', (e) => {
+        state.tagline = e.target.value;
+        document.getElementById('hero-tagline').textContent = state.tagline;
+      });
+      document.getElementById('b-phone').addEventListener('input', (e) => {
+        state.phone = e.target.value.replace(/\D/g, '');
+      });
+      document.getElementById('b-delivery').addEventListener('input', (e) => {
+        state.deliveryNote = e.target.value;
+        document.getElementById('hero-delivery').textContent = state.deliveryNote;
+      });
+      document.getElementById('b-currency').addEventListener('change', (e) => {
+        state.currency = e.target.value;
+        document.getElementById('currency-pill').textContent = state.currency;
+        renderMenu();
+        renderCartBar();
+      });
+      document.getElementById('b-fx').addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        if (val > 0) {
+          state.kesPerUsd = val;
+          renderMenu();
+          renderCartBar();
+        }
+      });
+
+      document.getElementById('bi-save-btn').addEventListener('click', () => {
+        const name = document.getElementById('bi-name').value.trim();
+        const priceKes = parseFloat(document.getElementById('bi-price').value);
+        const category = document.getElementById('bi-category').value;
+        const emoji = document.getElementById('bi-emoji').value.trim() || '🍽️';
+        const image = document.getElementById('bi-image').value.trim();
+        const description = document.getElementById('bi-desc').value.trim();
+        const addonsRaw = document.getElementById('bi-addons').value.trim();
+
+        if (!name || isNaN(priceKes) || priceKes < 0) {
+          return showToast('Enter a valid name & KES price');
+        }
+
+        const addons = addonsRaw
+          ? addonsRaw.split('\n').map((line) => {
+              const [aName, aPrice] = line.split(':');
+              return { name: (aName || '').trim(), priceKes: Number((aPrice || '0').trim()) || 0 };
+            }).filter((a) => a.name)
+          : [];
+
+        if (state.editingItemId) {
+          state.items = state.items.map((it) => it.id === state.editingItemId
+            ? { ...it, name, priceKes, category, emoji, image, description, addons }
+            : it);
+          showToast('Item updated');
+        } else {
+          state.items.push({ id: `item-${Date.now()}`, name, priceKes, category, emoji, image, description, addons });
+          showToast('Item added');
+        }
+
+        resetBuilderForm();
+        renderBuilderItems();
+        renderCategoryTabs();
+        renderMenu();
+        renderCartBar();
+      });
+
+      document.getElementById('bi-cancel-btn').addEventListener('click', resetBuilderForm);
+
+      document.getElementById('b-reset-btn').addEventListener('click', () => {
+        state = {
+          ...JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+          activeCategory: 'All',
+          searchQuery: '',
+          paymentPref: 'M-Pesa on Delivery',
+          cart: [],
+          editingItemId: null,
+          activeItem: null,
+          sheetQty: 1,
+          sheetAddonIndices: new Set(),
+        };
+        window.location.hash = '';
+        resetBuilderForm();
+        renderBrand();
+        renderCategoryTabs();
+        renderMenu();
+        renderCartBar();
+        renderBuilderItems();
+        showToast('Reset to default menu');
+      });
+
+      document.getElementById('copy-demo-link-btn').addEventListener('click', () => {
+        const payload = {
+          businessName: state.businessName,
+          tagline: state.tagline,
+          deliveryNote: state.deliveryNote,
+          phone: state.phone,
+          currency: state.currency,
+          kesPerUsd: state.kesPerUsd,
+          items: state.items,
+        };
+        const encoded = encodeConfigHash(payload);
+        const url = `${window.location.origin}${window.location.pathname}#config=${encoded}`;
+        window.location.hash = `config=${encoded}`;
+        copyText(url, 'Shareable demo link copied');
+      });
+    });
+  </script>
+</body>
+</html>
